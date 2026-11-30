@@ -2,9 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-</head>
-<body style="margin:0">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Geo-Tafel</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -34,33 +33,35 @@
   --rand: #2E3237; --flaeche: #1D2025; --aktiv: #ECEEE9;
   --rot: #E07A6B; --blau: #7FB3D8; color-scheme: dark;
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
 body {
   margin: 0; background: var(--papier); color: var(--tinte);
   font-family: var(--text); display: flex; flex-direction: column;
+  touch-action: none; overscroll-behavior: none;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 10px 12px; overflow: hidden;
+  padding-block: 6px 8px; overflow: hidden;
 }
-.leiste { display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
-  margin-bottom: 8px; }
-.gruppe { display: flex; gap: 4px; background: var(--flaeche);
-  border-radius: 11px; padding: 4px; }
-button { font: inherit; font-size: .9rem; font-weight: 500; cursor: pointer;
-  border: 0; border-radius: 8px; padding: 9px 13px; background: transparent;
-  color: var(--tinte); min-height: 42px; touch-action: manipulation; }
+.leiste { display: flex; gap: 5px; flex-wrap: wrap; align-items: center;
+  margin-bottom: 6px; }
+.gruppe { display: flex; gap: 3px; background: var(--flaeche);
+  border-radius: 9px; padding: 3px; }
+button { font: inherit; font-size: .83rem; font-weight: 500; cursor: pointer;
+  border: 0; border-radius: 7px; padding: 7px 10px; background: transparent;
+  color: var(--tinte); min-height: 34px; touch-action: manipulation; }
 button:focus-visible { outline: 2.5px solid var(--rot); outline-offset: 1px; }
 button[aria-pressed="true"] { background: var(--aktiv); color: var(--papier); }
 .flach { border: 1px solid var(--rand); background: var(--flaeche); }
 .farben { display: flex; gap: 4px; }
-.farbe { width: 30px; height: 30px; min-height: 30px; border-radius: 50%;
+.farbe { width: 25px; height: 25px; min-height: 25px; border-radius: 50%;
   padding: 0; border: 2px solid transparent; }
 .farbe[aria-pressed="true"] { border-color: var(--tinte); }
 label.datei { display: inline-flex; align-items: center; }
 label.datei input { display: none; }
-.hinweis { flex: 1 1 100%; font-size: .84rem; color: var(--gedaempft);
-  min-height: 1.3em; }
+.hinweis { flex: 1 1 100%; font-size: .78rem; color: var(--gedaempft);
+  min-height: 1.2em; margin: 2px 0 0; }
 .buehne { flex: 1 1 auto; position: relative; border: 1px solid var(--rand);
   border-radius: 12px; overflow: hidden; background: #FFFFFF;
   min-height: 0; touch-action: none; }
@@ -73,8 +74,16 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%;
     <button id="t-stift" data-tool="stift" aria-pressed="true">Stift</button>
     <button id="t-geo" data-tool="geo" aria-pressed="false">Geodreieck</button>
     <button id="t-zirkel" data-tool="zirkel" aria-pressed="false">Zirkel</button>
+    <button id="t-form" data-tool="form" aria-pressed="false">Formen</button>
     <button id="t-punkt" data-tool="punkt" aria-pressed="false">Punkt</button>
     <button id="t-weg" data-tool="weg" aria-pressed="false">Radierer</button>
+  </div>
+  <div class="gruppe" id="formen" role="group" aria-label="Form" hidden>
+    <button data-form="achse" aria-pressed="true">Spiegelachse</button>
+    <button data-form="strecke" aria-pressed="false">Strecke</button>
+    <button data-form="dreieck" aria-pressed="false">Dreieck</button>
+    <button data-form="viereck" aria-pressed="false">Viereck</button>
+    <button data-form="fuenfeck" aria-pressed="false">Fünfeck</button>
   </div>
   <div class="gruppe farben" role="group" aria-label="Farbe">
     <button class="farbe" data-farbe="#16181C" style="background:#16181C"
@@ -96,10 +105,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%;
   <button class="flach" id="geo-aus">Geodreieck her</button>
   <button class="flach" id="zk-aus">Zirkel weg</button>
   <button class="flach" id="pen" aria-pressed="false">Finger sperren</button>
+  <button class="flach" id="zoom-raus">−</button>
+  <button class="flach" id="zoom-rein">+</button>
+  <button class="flach" id="zoom-null">100 %</button>
   <button class="flach" id="strich" aria-pressed="false">Punkte: A′</button>
   <button class="flach" id="zurueck">Zurück</button>
   <label class="datei"><span class="flach" style="display:inline-block;
-    padding:9px 13px;border-radius:8px;">Bild oder PDF</span>
+    padding:7px 10px;border-radius:7px;">Bild/PDF</span>
     <input type="file" id="bild" accept="image/*,application/pdf"></label>
   <button class="flach" id="seite-zu" hidden>◀</button>
   <button class="flach" id="seite-an" hidden>Seite 1</button>
@@ -152,6 +164,9 @@ const gHG = cHG.getContext('2d'), gINK = cINK.getContext('2d'),
       gUI = cUI.getContext('2d');
 
 let skala = 1, offX = 0, offY = 0;
+const sicht = { z: 1, px: 0, py: 0 };
+const zeiger = new Map();
+let geste = null;
 let werkzeug = 'stift', farbe = '#16181C', breite = 5;
 let striche = [], punkte = [], bild = null;
 let nurStift = false;
@@ -160,6 +175,16 @@ let geoAn = false;
 const geo = { x: W / 2, y: H * 0.34, rot: 0, L: 560 };
 const zk = { gesetzt: false, cx: 0, cy: 0, r: 220, a: 0, fix: false };
 let zug = null, aktion = null;
+let formArt = 'achse', formPkt = [];
+const ECKEN = { dreieck: 3, viereck: 4, fuenfeck: 5 };
+let verlauf = [];
+function merke() {
+  verlauf.push({ s: striche.slice(), p: punkte.slice() });
+  if (verlauf.length > 50) verlauf.shift();
+}
+// Griffweiten in Weltmass: beim Rauszoomen wachsen sie mit,
+// damit sie auf dem Schirm gleich gross bleiben.
+function gz(w) { return w / Math.max(0.25, sicht.z); }
 
 /* ---------- Maße und Umrechnung ---------- */
 function messen() {
@@ -179,13 +204,14 @@ function messen() {
 }
 function zuWelt(e) {
   const r = buehne.getBoundingClientRect();
-  return { x: (e.clientX - r.left - offX) / skala,
-           y: (e.clientY - r.top - offY) / skala };
+  return { x: (e.clientX - r.left - offX - sicht.px) / (skala * sicht.z),
+           y: (e.clientY - r.top - offY - sicht.py) / (skala * sicht.z) };
 }
 function setz(g) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   const dpr = cUI.width / buehne.getBoundingClientRect().width;
-  g.setTransform(dpr * skala, 0, 0, dpr * skala, dpr * offX, dpr * offY);
+  const k = dpr * skala * sicht.z;
+  g.setTransform(k, 0, 0, k, dpr * (offX + sicht.px), dpr * (offY + sicht.py));
 }
 function frei(g) {
   const r = buehne.getBoundingClientRect();
@@ -195,8 +221,18 @@ function frei(g) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+function zoome(f, sx, sy) {
+  const z0 = sicht.z;
+  sicht.z = Math.max(0.35, Math.min(8, sicht.z * f));
+  const k = sicht.z / z0;
+  sicht.px = sx - (sx - sicht.px) * k;
+  sicht.py = sy - (sy - sicht.py) * k;
+  alles();
+}
+function sichtZurueck() { sicht.z = 1; sicht.px = 0; sicht.py = 0; alles(); }
+
 /* ---------- Hintergrund ---------- */
-function beispiel(g) {
+function raster(g) {
   g.save();
   g.strokeStyle = '#E6E8E4'; g.lineWidth = 1;
   for (let x = 0; x <= W; x += 50) {
@@ -205,20 +241,6 @@ function beispiel(g) {
   for (let y = 0; y <= H; y += 50) {
     g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
   }
-  g.strokeStyle = '#16181C'; g.lineWidth = 4; g.setLineDash([16, 11]);
-  g.beginPath(); g.moveTo(950, 40); g.lineTo(950, H - 40); g.stroke();
-  g.setLineDash([]);
-  const P = [[300, 250], [700, 420], [400, 800]];
-  g.lineWidth = 5; g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(P[0][0], P[0][1]);
-  for (const p of P.slice(1)) g.lineTo(p[0], p[1]);
-  g.closePath(); g.stroke();
-  g.fillStyle = '#16181C';
-  g.font = '700 34px Inter, sans-serif';
-  ['A', 'B', 'C'].forEach((n, i) => {
-    g.beginPath(); g.arc(P[i][0], P[i][1], 8, 0, 7); g.fill();
-    g.fillText(n, P[i][0] - 40, P[i][1] - 16);
-  });
   g.restore();
 }
 function zeichneHG() {
@@ -229,16 +251,29 @@ function zeichneHG() {
   gHG.restore();
   setz(gHG);
   gHG.fillStyle = '#FFFFFF'; gHG.fillRect(0, 0, W, H);
+  gHG.strokeStyle = '#DCDEDA'; gHG.lineWidth = 1 / (skala * sicht.z);
+  gHG.strokeRect(0, 0, W, H);
   if (bild) gHG.drawImage(bild, 0, 0, W, H);
-  else beispiel(gHG);
+  else raster(gHG);
 }
 
 function setzeWelt(bw, bh) {
   const flaeche = 1600 * 1100;
   const ar = bw / bh;
+  const Wa = W, Ha = H;
   W = Math.round(Math.sqrt(flaeche * ar));
   H = Math.round(Math.sqrt(flaeche / ar));
-  striche = []; punkte = [];
+  const fx = W / Wa, fy = H / Ha, fm = (fx + fy) / 2;
+  const um = p => ({ x: p.x * fx, y: p.y * fy });
+  striche = striche.map(st => {
+    if (st.typ === 'bogen')
+      return { ...st, cx: st.cx * fx, cy: st.cy * fy, r: st.r * fm };
+    if (st.typ === 'achse')
+      return { ...st, a: um(st.a), b: um(st.b) };
+    return { ...st, pts: st.pts.map(um) };
+  });
+  punkte = punkte.map(p => ({ ...p, x: p.x * fx, y: p.y * fy }));
+  formPkt = formPkt.map(um);
   geo.x = W / 2; geo.y = H * 0.34; geo.rot = 0;
   geo.L = Math.min(760, Math.max(300, W * 0.35));
   zk.gesetzt = false; zk.cx = 0; zk.cy = 0;
@@ -246,12 +281,22 @@ function setzeWelt(bw, bh) {
 }
 
 /* ---------- Striche ---------- */
+function achsEnden(s) {
+  const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y;
+  const l = Math.hypot(dx, dy) || 1;
+  const k = (W + H) * 2 / l;
+  return [{ x: s.a.x - dx * k, y: s.a.y - dy * k },
+          { x: s.b.x + dx * k, y: s.b.y + dy * k }];
+}
 function einStrich(g, s) {
   g.strokeStyle = s.farbe; g.lineWidth = s.breite;
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.beginPath();
   if (s.typ === 'bogen') {
     g.arc(s.cx, s.cy, s.r, s.a0, s.a1, s.gegen);
+  } else if (s.typ === 'achse') {
+    const [p, q] = achsEnden(s);
+    g.moveTo(p.x, p.y); g.lineTo(q.x, q.y);
   } else {
     s.pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
   }
@@ -378,13 +423,35 @@ function abstStrecke(p, a, b) {
   t = Math.max(0, Math.min(1, t));
   return abst(p, { x: a.x + vx * t, y: a.y + vy * t });
 }
+function fangZiele() {
+  const z = [];
+  for (const q of punkte) z.push(q);
+  for (const st of striche) {
+    if (st.typ === 'achse') { z.push(st.a); z.push(st.b); }
+    else if (st.typ === 'linie') {
+      if (st.pts.length <= 8) for (const q of st.pts) z.push(q);
+      else { z.push(st.pts[0]); z.push(st.pts[st.pts.length - 1]); }
+    }
+  }
+  return z;
+}
 function fang(p, weite = 26) {
-  let best = null, bd = weite;
-  for (const q of punkte) {
+  let best = null, bd = gz(weite);
+  for (const q of fangZiele()) {
     const d = abst(p, q);
     if (d < bd) { bd = d; best = q; }
   }
   return best ? { x: best.x, y: best.y } : p;
+}
+function winkelFang(a, p) {
+  const dx = p.x - a.x, dy = p.y - a.y;
+  const l = Math.hypot(dx, dy);
+  if (l < 2) return p;
+  let w = Math.atan2(dy, dx);
+  const schritt = Math.PI / 4;
+  const r = Math.round(w / schritt) * schritt;
+  if (Math.abs(w - r) < 0.105) w = r;          // bis ca. 6 Grad einrasten
+  return { x: a.x + Math.cos(w) * l, y: a.y + Math.sin(w) * l };
 }
 
 /* ---------- Zirkel ---------- */
@@ -398,10 +465,16 @@ function gelenkXY() {
   const mx = (zk.cx + s.x) / 2, my = (zk.cy + s.y) / 2;
   let nx = -(s.y - zk.cy), ny = (s.x - zk.cx);
   const nl = Math.hypot(nx, ny) || 1;
-  if (ny > 0) { nx = -nx; ny = -ny; }
+  nx /= nl; ny /= nl;
   const h = Math.sqrt(Math.max(900, BEIN * BEIN - (zk.r / 2) * (zk.r / 2)));
-  return { x: mx + (nx / nl) * h, y: my + (ny / nl) * h,
-           nx: nx / nl, ny: ny / nl };
+  // Richtung so wählen, dass Gelenk und Knauf auf dem Blatt bleiben
+  const drin = (sx, sy) => {
+    const gy = my + sy * (h + 52), gx = mx + sx * (h + 52);
+    return gx > 20 && gx < W - 20 && gy > 20 && gy < H - 20;
+  };
+  if (!drin(nx, ny) && drin(-nx, -ny)) { nx = -nx; ny = -ny; }
+  else if (drin(nx, ny) === drin(-nx, -ny) && ny > 0) { nx = -nx; ny = -ny; }
+  return { x: mx + nx * h, y: my + ny * h, nx, ny };
 }
 function schenkel(g, a, b, wa, wb, fuell) {
   const dx = b.x - a.x, dy = b.y - a.y;
@@ -434,6 +507,17 @@ function zeichneZirkel(g) {
   // Nadel
   const rn = Math.hypot(zk.cx - hx, zk.cy - hy) || 1;
   const ux = (zk.cx - hx) / rn, uy = (zk.cy - hy) / rn;
+  // Rändelung: hier fasst man den Zirkel an, um ihn zu versetzen
+  g.strokeStyle = '#5E666E'; g.lineWidth = 2;
+  for (let k = 0; k < 9; k++) {
+    const t = rn - 96 - k * 13;
+    if (t < 40) break;
+    const bx = hx + ux * t, by = hy + uy * t;
+    g.beginPath();
+    g.moveTo(bx - uy * 9, by + ux * 9);
+    g.lineTo(bx + uy * 9, by - ux * 9);
+    g.stroke();
+  }
   g.beginPath();
   g.moveTo(zk.cx, zk.cy);
   g.lineTo(zk.cx - ux * 26 + uy * 6, zk.cy - uy * 26 - ux * 6);
@@ -453,13 +537,27 @@ function zeichneZirkel(g) {
   g.beginPath(); g.arc(hx, hy, 17, 0, 7);
   g.fillStyle = '#6E767F'; g.fill();
   g.strokeStyle = '#3A4046'; g.lineWidth = 2; g.stroke();
-  const gx = hx + (nx / nl) * 46, gy = hy + (ny / nl) * 46;
-  schenkel(g, H, { x: gx, y: gy }, 7, 9, '#6E767F');
-  g.beginPath(); g.arc(gx, gy, 11, 0, 7);
-  g.fillStyle = '#6E767F'; g.fill(); g.stroke();
+  const gx = hx + (nx / nl) * 52, gy = hy + (ny / nl) * 52;
+  schenkel(g, H, { x: gx, y: gy }, 7, 10, '#6E767F');
+  g.beginPath(); g.arc(gx, gy, 17, 0, 7);
+  g.fillStyle = '#8A929A'; g.fill();
+  g.strokeStyle = '#3A4046'; g.lineWidth = 2; g.stroke();
+  for (const rr of [8, 12]) {
+    g.beginPath(); g.arc(gx, gy, rr, 0, 7);
+    g.strokeStyle = 'rgba(58,64,70,0.45)'; g.lineWidth = 1.2; g.stroke();
+  }
   // Einstichstelle
   g.beginPath(); g.arc(zk.cx, zk.cy, 16, 0, 7);
   g.strokeStyle = '#B03A2E'; g.lineWidth = 3; g.stroke();
+  // Fadenkreuz: zeigt die Einstichstelle auch dann, wenn der Finger
+  // oder die Hand sie verdeckt.
+  if (aktion && (aktion.art === 'nadel' || aktion.art === 'zkSchieben')) {
+    g.strokeStyle = '#B03A2E'; g.lineWidth = 2; g.setLineDash([7, 7]);
+    g.beginPath();
+    g.moveTo(zk.cx - 150, zk.cy); g.lineTo(zk.cx + 150, zk.cy);
+    g.moveTo(zk.cx, zk.cy - 150); g.lineTo(zk.cx, zk.cy + 150);
+    g.stroke(); g.setLineDash([]);
+  }
   // Hinweis zum Abschlagen
   if (zk.fix && !(aktion && aktion.art === 'bogen')) {
     const a = zk.a;
@@ -497,6 +595,16 @@ function ui() {
   }
   zeichneGeo(gUI);
   if (zug) einStrich(gUI, zug);
+  if (werkzeug === 'form' && formPkt.length) {
+    gUI.strokeStyle = farbe; gUI.lineWidth = breite;
+    gUI.lineJoin = 'round'; gUI.beginPath();
+    formPkt.forEach((q, i) => i ? gUI.lineTo(q.x, q.y) : gUI.moveTo(q.x, q.y));
+    gUI.stroke();
+    for (const q of formPkt) {
+      gUI.beginPath(); gUI.arc(q.x, q.y, 9, 0, 7);
+      gUI.fillStyle = farbe; gUI.fill();
+    }
+  }
   zeichneZirkel(gUI);
 }
 
@@ -506,11 +614,19 @@ function text() {
     if (!zk.gesetzt) hinweis.textContent =
       'Zirkel: Tippe hin, wo die Spitze einstechen soll.';
     else if (!zk.fix) hinweis.textContent =
-      'Minenspitze ziehen, bis sie auf dem Punkt liegt – loslassen fixiert die Öffnung.';
+      'Minenspitze ziehen, bis sie auf dem Punkt liegt – loslassen fixiert die Öffnung. Versetzen: am geriffelten Schenkel über der Nadel ziehen.';
     else hinweis.textContent =
-      'Öffnung fixiert. Minenspitze ziehen: der Bogen wird geschlagen. Einstichstelle lässt sich weiter verschieben.';
+      'Öffnung fixiert. Minenspitze ziehen: der Bogen wird geschlagen. Versetzen: am geriffelten Schenkel über der Nadel ziehen.';
   } else if (werkzeug === 'geo') hinweis.textContent =
     'Geodreieck schieben: hineinfassen. Drehen: am Griff über der langen Kante ziehen.';
+  else if (werkzeug === 'form') hinweis.textContent =
+    (formArt === 'achse' || formArt === 'strecke')
+      ? 'Von einem Ende zum anderen ziehen. Nahe an 45° rastet die Richtung ein.'
+      : 'Ecke für Ecke antippen – nach ' + ECKEN[formArt]
+        + ' Ecken schließt sich die Form.';
+  else if (werkzeug === 'stift' && nurStift) hinweis.textContent =
+    'Nur der Stift zeichnet. Verschieben und zoomen: zwei Finger.'
+    + (geoAn ? ' Nahe an einer Kante wird die Linie gerade.' : '');
   else if (werkzeug === 'stift') hinweis.textContent = geoAn
     ? 'Nahe an einer Kante des Geodreiecks wird die Linie automatisch gerade.'
     : 'Frei zeichnen.';
@@ -518,11 +634,13 @@ function text() {
     ? 'Tippen setzt A′, B′, C′ … Auf einen Punkt tippen löscht ihn wieder.'
     : 'Tippen setzt A, B, C … Auf einen Punkt tippen löscht ihn wieder. Für Bildpunkte auf „Punkte: A′" umschalten.';
   else hinweis.textContent =
-    'Über Linien fahren löscht sie – ganze Striche, nicht Stellen.';
+    'Über Linien und Punkte fahren löscht sie – ganze Striche, nicht Stellen.';
 }
 
 function radiere(p) {
-  let bi = -1, bd = 30;
+  const pi = punkte.findIndex(q => abst(p, q) < gz(32));
+  if (pi >= 0) { merke(); punkte.splice(pi, 1); zeichneInk(); return true; }
+  let bi = -1, bd = gz(30);
   striche.forEach((s, i) => {
     let d = 1e9;
     if (s.typ === 'bogen') {
@@ -532,25 +650,111 @@ function radiere(p) {
       t = n(t);
       if (t <= s.a1 || t - 2 * Math.PI >= s.a0)
         d = Math.abs(abst(p, { x: s.cx, y: s.cy }) - s.r);
+    } else if (s.typ === 'achse') {
+      const [a, b] = achsEnden(s);
+      d = abstStrecke(p, a, b);
     } else {
       for (let k = 1; k < s.pts.length; k++)
         d = Math.min(d, abstStrecke(p, s.pts[k - 1], s.pts[k]));
     }
     if (d < bd) { bd = d; bi = i; }
   });
-  if (bi >= 0) { striche.splice(bi, 1); zeichneInk(); return true; }
+  if (bi >= 0) { merke(); striche.splice(bi, 1); zeichneInk(); return true; }
+  return false;
+}
+
+function schirm(e) {
+  const r = buehne.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function abbrechen() {
+  if (aktion && aktion.art === 'malen') { zug = null; }
+  aktion = null; ui();
+}
+
+function handballen(e) {
+  // breite Auflagefläche = Hand, nicht Fingerspitze (sofern das Gerät es meldet)
+  return e.pointerType === 'touch' && (e.width > 45 || e.height > 45);
+}
+
+// Sichtbare Werkzeuge gehen vor: ihre Griffe lassen sich mit jedem
+// Werkzeug anfassen - sonst zeichnet oder radiert man, statt sie zu bewegen.
+function werkzeugGriff(p) {
+  if (werkzeug === 'zirkel' && !zk.gesetzt) {
+    const q = fang(p);
+    zk.gesetzt = true; zk.cx = q.x; zk.cy = q.y;
+    zk.r = 220; zk.a = -0.6; zk.fix = false;
+    zkAnzeige(); ui(); text(); return true;
+  }
+  if (zk.gesetzt) {
+    const amZirkel = werkzeug === 'zirkel';
+    const radiert = werkzeug === 'weg';   // Radierer: nur die kleinen Griffe
+    const G = gelenkXY();
+    const N = { x: zk.cx, y: zk.cy };
+    const kn = { x: G.x + G.nx * 52, y: G.y + G.ny * 52 };
+    const sp = spitzeXY();
+    // Spitze zuerst: feines Setzen der Einstichstelle
+    if (!radiert && abst(p, N) < gz(amZirkel ? 36 : 26)) {
+      aktion = { art: 'nadel' }; ui(); return true;
+    }
+    // Minenspitze / Bleistiftschenkel: Öffnung und Bogen
+    if (!radiert && (abst(p, sp) < gz(amZirkel ? 90 : 58)
+        || abstStrecke(p, G, sp) < gz(amZirkel ? 45 : 30))) {
+      if (zk.fix) {
+        aktion = { art: 'bogen', a0: zk.a, gegen: false, letzte: zk.a,
+                   summe: 0 };
+      } else aktion = { art: 'oeffnen' };
+      return true;
+    }
+    // Nadelschenkel, Gelenk und Knauf: ganzen Zirkel versetzen.
+    // Der Finger liegt dabei neben der Einstichstelle, nicht darauf.
+    if (abstStrecke(p, G, N) < gz(34) || abst(p, G) < gz(34)
+        || abst(p, kn) < gz(46) || abstStrecke(p, G, kn) < gz(26)) {
+      aktion = { art: 'zkSchieben', dx: zk.cx - p.x, dy: zk.cy - p.y };
+      ui(); return true;
+    }
+  }
+  if (geoAn) {
+    if (abst(p, griffGroesse()) < gz(46)) {
+      aktion = { art: 'groesse' }; return true;
+    }
+    if (abst(p, griff()) < gz(46)) {
+      aktion = { art: 'drehen', start: Math.atan2(p.y - geo.y, p.x - geo.x),
+                 rot0: geo.rot };
+      return true;
+    }
+    // Die grosse Flaeche schiebt nur beim Zeichnen oder beim Geodreieck
+    // selbst - sonst waere kein Punkt und kein Radieren darunter moeglich.
+    if ((werkzeug === 'stift' || werkzeug === 'geo') && imDreieck(p)) {
+      aktion = { art: 'schieben', dx: geo.x - p.x, dy: geo.y - p.y };
+      return true;
+    }
+  }
   return false;
 }
 
 function runter(e) {
   if (e.pointerType === 'pen' && !nurStift) { nurStift = true; penAnzeige(); }
-  if (nurStift && e.pointerType === 'touch') return;
+  if (handballen(e)) return;
+  zeiger.set(e.pointerId, schirm(e));
+  if (zeiger.size === 2) {                      // zwei Finger: zoomen/schieben
+    abbrechen();
+    const [a, b] = [...zeiger.values()];
+    geste = { d: Math.hypot(a.x - b.x, a.y - b.y),
+              mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2,
+              z0: sicht.z, px0: sicht.px, py0: sicht.py };
+    return;
+  }
+  if (zeiger.size > 2) return;
+  if (nurStift && e.pointerType === 'touch') return;  // nur Stift zeichnet
   cUI.setPointerCapture(e.pointerId);
   const p = zuWelt(e);
+  if (werkzeugGriff(p)) return;
 
   if (werkzeug === 'punkt') {
-    const nah = punkte.findIndex(q => abst(p, q) < 34);
-    if (nah >= 0) { punkte.splice(nah, 1); zeichneInk(); return; }
+    const nah = punkte.findIndex(q => abst(p, q) < gz(34));
+    if (nah >= 0) { merke(); punkte.splice(nah, 1); zeichneInk(); return; }
+    merke();
     const namen = 'ABCDEFGHIJKL';
     const n = punkte.filter(q => q.strich === strichModus).length;
     punkte.push({ x: p.x, y: p.y, strich: strichModus,
@@ -562,37 +766,27 @@ function runter(e) {
     radiere(p);
     return;
   }
-  if (werkzeug === 'geo' && geoAn) {
-    if (abst(p, griffGroesse()) < 46) {
-      aktion = { art: 'groesse' };
-    } else if (abst(p, griff()) < 46) {
-      aktion = { art: 'drehen', start: Math.atan2(p.y - geo.y, p.x - geo.x),
-                 rot0: geo.rot };
-    } else if (imDreieck(p) || abst(p, { x: geo.x, y: geo.y }) < 60) {
-      aktion = { art: 'schieben', dx: geo.x - p.x, dy: geo.y - p.y };
+  if (werkzeug === 'geo' || werkzeug === 'zirkel') return;
+
+  if (werkzeug === 'form') {
+    const q = fang(p, 24);
+    if (formArt === 'achse' || formArt === 'strecke') {
+      zug = formArt === 'achse'
+        ? { typ: 'achse', a: q, b: q, farbe, breite: Math.max(3, breite - 1) }
+        : { typ: 'linie', pts: [q, q], farbe, breite };
+      aktion = { art: 'form2', a: q };
+      ui(); return;
     }
-    return;
-  }
-  if (werkzeug === 'zirkel') {
-    if (!zk.gesetzt) {
-      const q = fang(p);
-      zk.gesetzt = true; zk.cx = q.x; zk.cy = q.y;
-      zk.r = 220; zk.a = -0.6; zk.fix = false;
-      zkAnzeige(); ui(); text(); return;
+    const n = ECKEN[formArt];
+    formPkt.push(q);
+    if (formPkt.length >= n) {
+      merke();
+      striche.push({ typ: 'linie', pts: formPkt.concat([formPkt[0]]),
+                     farbe, breite });
+      formPkt = [];
+      zeichneInk();
     }
-    if (abst(p, { x: zk.cx, y: zk.cy }) < 40) {
-      aktion = { art: 'nadel' }; return;
-    }
-    const sp = spitzeXY();
-    const amGelenk = gelenkXY();
-    if (abst(p, sp) < 90 || abstStrecke(p, amGelenk, sp) < 45) {
-      if (zk.fix) {
-        aktion = { art: 'bogen', a0: zk.a, gegen: false, letzte: zk.a,
-                   summe: 0 };
-      } else aktion = { art: 'oeffnen' };
-      return;
-    }
-    return;
+    ui(); text(); return;
   }
   // Stift
   let fest = null;
@@ -619,7 +813,28 @@ function runter(e) {
 }
 
 function bewegen(e) {
+  if (handballen(e)) return;
+  if (zeiger.has(e.pointerId)) zeiger.set(e.pointerId, schirm(e));
+  if (geste && zeiger.size >= 2) {
+    const [a, b] = [...zeiger.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const f = d / (geste.d || 1);
+    sicht.z = Math.max(0.35, Math.min(8, geste.z0 * f));
+    const k = sicht.z / geste.z0;
+    sicht.px = mx - (geste.mx - geste.px0) * k;
+    sicht.py = my - (geste.my - geste.py0) * k;
+    alles();
+    return;
+  }
   if (!aktion) return;
+  if (aktion.art === 'ansicht') {
+    const s0 = schirm(e);
+    sicht.px = aktion.px0 + (s0.x - aktion.x0);
+    sicht.py = aktion.py0 + (s0.y - aktion.y0);
+    alles();
+    return;
+  }
   if (nurStift && e.pointerType === 'touch') return;
   const p = zuWelt(e);
   if (aktion.art === 'radieren') { radiere(p); return; }
@@ -640,6 +855,14 @@ function bewegen(e) {
   } else if (aktion.art === 'drehen') {
     geo.rot = aktion.rot0 + (Math.atan2(p.y - geo.y, p.x - geo.x)
       - aktion.start);
+  } else if (aktion.art === 'form2') {
+    let q = winkelFang(aktion.a, p);
+    const f = fang(p, 24);
+    if (f !== p) q = f;
+    if (zug.typ === 'achse') zug.b = q; else zug.pts = [aktion.a, q];
+  } else if (aktion.art === 'zkSchieben') {
+    const q = fang({ x: p.x + aktion.dx, y: p.y + aktion.dy }, 30);
+    zk.cx = q.x; zk.cy = q.y;
   } else if (aktion.art === 'nadel') {
     const q = fang(p); zk.cx = q.x; zk.cy = q.y;
   } else if (aktion.art === 'oeffnen') {
@@ -658,14 +881,23 @@ function bewegen(e) {
   ui();
 }
 
-function hoch() {
+function hoch(e) {
+  if (e && e.pointerId !== undefined) zeiger.delete(e.pointerId);
+  if (zeiger.size < 2) geste = null;
   if (!aktion) return;
+  if (aktion.art === 'ansicht') { aktion = null; return; }
   if (aktion.art === 'malen' && zug && zug.pts.length > 1) {
-    delete zug.kante; delete zug.vs; striche.push(zug);
+    delete zug.kante; delete zug.vs; merke(); striche.push(zug);
+  }
+  if (aktion.art === 'form2' && zug) {
+    const a = aktion.a;
+    const b = zug.typ === 'achse' ? zug.b : zug.pts[1];
+    if (abst(a, b) > 8) { merke(); striche.push(zug); }
   }
   if (aktion.art === 'oeffnen') { zk.fix = true; }
   if (aktion.art === 'bogen' && Math.abs(aktion.summe) > 0.02) {
     const a0 = aktion.a0, a1 = aktion.a0 + aktion.summe;
+    merke();
     striche.push({ typ: 'bogen', cx: zk.cx, cy: zk.cy, r: zk.r,
       a0: Math.min(a0, a1), a1: Math.max(a0, a1), gegen: false,
       farbe, breite });
@@ -686,6 +918,8 @@ document.querySelectorAll('[data-tool]').forEach(b => {
     document.querySelectorAll('[data-tool]').forEach(x =>
       x.setAttribute('aria-pressed', String(x === b)));
     if (werkzeug === 'geo') { geoAn = true; geoAnzeige(); }
+    if (werkzeug !== 'form') formPkt = [];
+    document.getElementById('formen').hidden = werkzeug !== 'form';
     ui(); text();
   });
 });
@@ -696,6 +930,15 @@ document.querySelectorAll('.farbe').forEach(b => {
       x.setAttribute('aria-pressed', String(x === b)));
   });
 });
+document.querySelectorAll('[data-form]').forEach(b => {
+  b.addEventListener('click', () => {
+    formArt = b.dataset.form;
+    formPkt = [];
+    document.querySelectorAll('[data-form]').forEach(x =>
+      x.setAttribute('aria-pressed', String(x === b)));
+    ui(); text();
+  });
+});
 document.getElementById('loesen').addEventListener('click', () => {
   zk.fix = false; ui(); text();
 });
@@ -703,12 +946,17 @@ const knopfZk = document.getElementById('zk-aus');
 function zkAnzeige() {
   knopfZk.textContent = zk.gesetzt ? 'Zirkel weg' : 'Zirkel her';
 }
+function waehle(name) {
+  const b = document.querySelector('[data-tool="' + name + '"]');
+  if (b) b.click();
+}
 knopfZk.addEventListener('click', () => {
   if (zk.gesetzt) zk.gesetzt = false;
   else {
     if (!zk.cx && !zk.cy) { zk.cx = W / 2; zk.cy = H / 2; zk.r = 220;
       zk.a = -0.6; zk.fix = false; }
     zk.gesetzt = true;
+    waehle('zirkel');
   }
   zkAnzeige(); ui(); text();
 });
@@ -722,6 +970,7 @@ knopfStrich.addEventListener('click', () => {
 const knopfPen = document.getElementById('pen');
 function penAnzeige() {
   knopfPen.setAttribute('aria-pressed', String(nurStift));
+  text();
 }
 knopfPen.addEventListener('click', () => { nurStift = !nurStift; penAnzeige(); });
 const knopfGeo = document.getElementById('geo-aus');
@@ -729,13 +978,20 @@ function geoAnzeige() {
   knopfGeo.textContent = geoAn ? 'Geodreieck weg' : 'Geodreieck her';
 }
 knopfGeo.addEventListener('click', () => {
-  geoAn = !geoAn; geoAnzeige(); ui(); text();
+  geoAn = !geoAn; geoAnzeige();
+  if (geoAn) waehle('geo');
+  ui(); text();
 });
 document.getElementById('zurueck').addEventListener('click', () => {
-  striche.pop(); zeichneInk(); ui();
+  if (formPkt.length) { formPkt.pop(); ui(); return; }
+  const v = verlauf.pop();
+  if (!v) return;
+  striche = v.s; punkte = v.p;
+  zeichneInk(); ui();
 });
 document.getElementById('leeren').addEventListener('click', () => {
-  striche = []; punkte = []; zk.gesetzt = false;
+  merke();                       // „Zurück" holt die Tafel wieder zurück
+  striche = []; punkte = []; formPkt = []; zk.gesetzt = false;
   zeichneInk(); zkAnzeige(); ui(); text();
 });
 let pdfDoc = null, pdfSeite = 1;
@@ -804,9 +1060,26 @@ document.getElementById('bild').addEventListener('change', async e => {
   e.target.value = '';
 });
 
+document.getElementById('zoom-rein').addEventListener('click', () => {
+  const r = buehne.getBoundingClientRect();
+  zoome(1.25, r.width / 2, r.height / 2);
+});
+document.getElementById('zoom-raus').addEventListener('click', () => {
+  const r = buehne.getBoundingClientRect();
+  zoome(1 / 1.25, r.width / 2, r.height / 2);
+});
+document.getElementById('zoom-null').addEventListener('click', sichtZurueck);
+cUI.addEventListener('wheel', e => {
+  e.preventDefault();
+  const s0 = schirm(e);
+  zoome(e.deltaY < 0 ? 1.12 : 1 / 1.12, s0.x, s0.y);
+}, { passive: false });
+
 window.addEventListener('resize', messen);
 messen(); text(); penAnzeige(); geoAnzeige(); zkAnzeige();
 </script>
 
+</head>
+<body>
 </body>
 </html>
