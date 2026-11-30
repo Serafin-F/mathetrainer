@@ -713,8 +713,13 @@ function abbrechen() {
 }
 
 function handballen(e) {
-  // breite Auflagefläche = Hand, nicht Fingerspitze (sofern das Gerät es meldet)
-  return e.pointerType === 'touch' && (e.width > 45 || e.height > 45);
+  // Nur eine wirklich grosse Auflageflaeche ist die Hand. iPad-Safari meldet
+  // fuer eine normale Fingerkuppe schon 40-80 Pixel, darum muessen beide
+  // Seiten gross sein und die Schwelle hoch liegen - sonst wird jeder
+  // Finger faelschlich verworfen.
+  if (e.pointerType !== 'touch') return false;
+  if (!e.width || !e.height) return false;        // Geraet meldet nichts
+  return e.width > 110 && e.height > 110;
 }
 
 // Sichtbare Werkzeuge gehen vor: ihre Griffe lassen sich mit jedem
