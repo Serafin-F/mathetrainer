@@ -113,6 +113,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%;
   <label class="datei"><span class="flach" style="display:inline-block;
     padding:7px 10px;border-radius:7px;">Bild/PDF</span>
     <input type="file" id="bild" accept="image/*,application/pdf"></label>
+  <button class="flach" id="hg-weg" hidden>Bild weg</button>
   <button class="flach" id="seite-zu" hidden>◀</button>
   <button class="flach" id="seite-an" hidden>Seite 1</button>
   <button class="flach" id="seite-vor" hidden>▶</button>
@@ -351,25 +352,46 @@ function zeichneGeo(g) {
   g.setLineDash([10, 8]); g.lineWidth = 2;
   g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(mu.x, mu.y); g.stroke();
   g.setLineDash([]);
-  // Winkelskala
-  g.lineWidth = 1.5;
+  // Winkelskala: Bogen, Teilung und Zahlen in beiden Richtungen
+  const rA = winkelRadius();
+  g.lineWidth = 1.6;
   g.beginPath();
   for (let d = 0; d <= 180; d += 2) {
-    const t = (d / 180) * Math.PI;
-    const p = dreh(-Math.cos(t) * 120, Math.sin(t) * 120);
+    const p = gradPunkt(d, rA);
     d ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y);
   }
   g.stroke();
-  for (let d = 0; d <= 180; d += 15) {
-    const t = (d / 180) * Math.PI;
-    const r0 = d % 45 ? 104 : 92;
-    const p1 = dreh(-Math.cos(t) * r0, Math.sin(t) * r0);
-    const p2 = dreh(-Math.cos(t) * 120, Math.sin(t) * 120);
+  const fein = rA > 190 ? 1 : 2;
+  for (let d = 0; d <= 180; d += fein) {
+    const lang = d % 10 === 0, mittel = d % 5 === 0;
+    const r0 = rA - (lang ? 22 : mittel ? 14 : 8) * (rA / 230 + 0.45);
+    const p1 = gradPunkt(d, r0), p2 = gradPunkt(d, rA);
+    g.lineWidth = lang ? 2 : 1.2;
     g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.stroke();
   }
-  g.fillStyle = '#4A7FA8'; g.font = '700 26px Inter, sans-serif';
-  const t90 = dreh(0, 150);
-  g.fillText('90°', t90.x - 24, t90.y + 10);
+  const fs = Math.max(11, Math.min(19, rA * 0.075));
+  g.fillStyle = '#4A7FA8';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let d = 0; d <= 180; d += 10) {
+    const aussen = gradPunkt(d, rA - fs * 1.15);
+    const innen = gradPunkt(d, rA - fs * 3.3);
+    for (const [pt, zahl, gross] of [[aussen, d, true], [innen, 180 - d, false]]) {
+      g.save();
+      g.translate(pt.x, pt.y); g.rotate(geo.rot);
+      g.font = (gross ? '700 ' : '500 ')
+        + (gross ? fs : fs * 0.82).toFixed(0) + 'px Inter, sans-serif';
+      g.globalAlpha = gross ? 1 : 0.5;
+      g.fillText(String(zahl), 0, 0);
+      g.restore();
+    }
+  }
+  g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+  // Nullpunkt in der Mitte der langen Kante
+  const np = dreh(0, 0);
+  g.strokeStyle = '#4A7FA8'; g.lineWidth = 2.4;
+  g.beginPath(); g.arc(np.x, np.y, 9, 0, 7); g.stroke();
+  const n1 = dreh(-17, 0), n2 = dreh(17, 0);
+  g.beginPath(); g.moveTo(n1.x, n1.y); g.lineTo(n2.x, n2.y); g.stroke();
   // Größe-Griff am rechten Ende der langen Kante
   const gg = dreh(L, 0);
   g.beginPath(); g.arc(gg.x, gg.y, 24, 0, 7);
@@ -388,6 +410,22 @@ function zeichneGeo(g) {
   g.beginPath(); g.arc(h.x, h.y, 11, 0.6, 5.2);
   g.lineWidth = 3.4; g.stroke();
   g.restore();
+}
+function winkelRadius() { return Math.max(96, geo.L * 0.6); }
+function gradPunkt(d, r) {
+  const t = (d / 180) * Math.PI;
+  return dreh(-Math.cos(t) * r, Math.sin(t) * r);
+}
+function gradAn(p) {               // Grad unter dem Finger, oder null
+  const dx = p.x - geo.x, dy = p.y - geo.y;
+  const c = Math.cos(-geo.rot), si = Math.sin(-geo.rot);
+  const lx = dx * c - dy * si, ly = dx * si + dy * c;
+  if (ly < 4) return null;                       // nur die Dreiecksseite
+  const r = Math.hypot(lx, ly);
+  const rA = winkelRadius();
+  if (r < rA - 90 || r > rA + 30) return null;   // nur das Skalenband
+  const d = Math.atan2(ly, -lx) * 180 / Math.PI;
+  return Math.max(0, Math.min(180, Math.round(d)));
 }
 function griff() { return dreh(0, -70); }
 function griffGroesse() { return dreh(geo.L, 0); }
@@ -618,7 +656,7 @@ function text() {
     else hinweis.textContent =
       'Öffnung fixiert. Minenspitze ziehen: der Bogen wird geschlagen. Versetzen: am geriffelten Schenkel über der Nadel ziehen.';
   } else if (werkzeug === 'geo') hinweis.textContent =
-    'Geodreieck schieben: hineinfassen. Drehen: am Griff über der langen Kante ziehen.';
+    'Schieben: hineinfassen. Drehen: Griff über der langen Kante. Größe: Griff am rechten Ende. Winkel abtragen: mit „Punkt" auf die Skala tippen.';
   else if (werkzeug === 'form') hinweis.textContent =
     (formArt === 'achse' || formArt === 'strecke')
       ? 'Von einem Ende zum anderen ziehen. Nahe an 45° rastet die Richtung ein.'
@@ -630,9 +668,11 @@ function text() {
   else if (werkzeug === 'stift') hinweis.textContent = geoAn
     ? 'Nahe an einer Kante des Geodreiecks wird die Linie automatisch gerade.'
     : 'Frei zeichnen.';
-  else if (werkzeug === 'punkt') hinweis.textContent = strichModus
-    ? 'Tippen setzt A′, B′, C′ … Auf einen Punkt tippen löscht ihn wieder.'
-    : 'Tippen setzt A, B, C … Auf einen Punkt tippen löscht ihn wieder. Für Bildpunkte auf „Punkte: A′" umschalten.';
+  else if (werkzeug === 'punkt') hinweis.textContent =
+    (strichModus
+      ? 'Tippen setzt A′, B′, C′ … Auf einen Punkt tippen löscht ihn wieder.'
+      : 'Tippen setzt A, B, C … Auf einen Punkt tippen löscht ihn wieder. Für Bildpunkte auf „Punkte: A′" umschalten.')
+    + (geoAn ? ' Auf der Winkelskala rastet der Punkt auf den ganzen Grad ein.' : '');
   else hinweis.textContent =
     'Über Linien und Punkte fahren löscht sie – ganze Striche, nicht Stellen.';
 }
@@ -723,9 +763,10 @@ function werkzeugGriff(p) {
                  rot0: geo.rot };
       return true;
     }
-    // Die grosse Flaeche schiebt nur beim Zeichnen oder beim Geodreieck
-    // selbst - sonst waere kein Punkt und kein Radieren darunter moeglich.
-    if ((werkzeug === 'stift' || werkzeug === 'geo') && imDreieck(p)) {
+    // Die grosse Flaeche schiebt bei allen Zeichenwerkzeugen. Nur Punkt
+    // und Radierer greifen hindurch - sonst kaeme man nicht darunter,
+    // und beim Punkt liegt dort die Winkelskala.
+    if (werkzeug !== 'punkt' && werkzeug !== 'weg' && imDreieck(p)) {
       aktion = { art: 'schieben', dx: geo.x - p.x, dy: geo.y - p.y };
       return true;
     }
@@ -747,19 +788,28 @@ function runter(e) {
   }
   if (zeiger.size > 2) return;
   if (nurStift && e.pointerType === 'touch') return;  // nur Stift zeichnet
-  cUI.setPointerCapture(e.pointerId);
+  try { cUI.setPointerCapture(e.pointerId); } catch (_) {}
   const p = zuWelt(e);
   if (werkzeugGriff(p)) return;
 
   if (werkzeug === 'punkt') {
     const nah = punkte.findIndex(q => abst(p, q) < gz(34));
     if (nah >= 0) { merke(); punkte.splice(nah, 1); zeichneInk(); return; }
+    // Winkel abtragen: auf der Skala des Geodreiecks rastet der Punkt
+    // auf den ganzen Grad ein.
+    const grad = geoAn ? gradAn(p) : null;
+    const ziel = grad === null ? p : gradPunkt(grad, winkelRadius());
     merke();
     const namen = 'ABCDEFGHIJKL';
     const n = punkte.filter(q => q.strich === strichModus).length;
-    punkte.push({ x: p.x, y: p.y, strich: strichModus,
+    punkte.push({ x: ziel.x, y: ziel.y, strich: strichModus,
       name: namen[n % 12] + (strichModus ? '\u2032' : '') });
-    zeichneInk(); return;
+    zeichneInk();
+    if (grad !== null) hinweis.textContent =
+      grad + '° abgetragen. Nullpunkt des Geodreiecks auf den Scheitel, '
+      + 'lange Kante auf den ersten Schenkel – dann vom Scheitel durch '
+      + 'den Punkt zeichnen.';
+    return;
   }
   if (werkzeug === 'weg') {
     aktion = { art: 'radieren' };
@@ -999,6 +1049,16 @@ const knZu = document.getElementById('seite-zu');
 const knAn = document.getElementById('seite-an');
 const knVor = document.getElementById('seite-vor');
 
+const knHgWeg = document.getElementById('hg-weg');
+function hgKnopf() { knHgWeg.hidden = !bild; }
+knHgWeg.addEventListener('click', () => {
+  merke();
+  bild = null; pdfDoc = null; pdfSeite = 1;
+  setzeWelt(1600, 1100);          // zurück aufs leere Blatt
+  sichtZurueck(); messen();
+  seitenKnoepfe(); hgKnopf(); text();
+  hinweis.textContent = 'Hintergrund entfernt. Die Zeichnung ist geblieben.';
+});
 function seitenKnoepfe() {
   const zeig = !!(pdfDoc && pdfDoc.numPages > 1);
   for (const k of [knZu, knAn, knVor]) k.hidden = !zeig;
@@ -1015,9 +1075,10 @@ async function zeigePdfSeite(n) {
   const ctx = cv.getContext('2d');
   ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cv.width, cv.height);
   await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  if (!bild) merke();
   bild = cv; pdfSeite = n;
   setzeWelt(cv.width, cv.height);
-  seitenKnoepfe(); messen(); text();
+  seitenKnoepfe(); hgKnopf(); messen(); text();
 }
 
 knZu.addEventListener('click', () => {
@@ -1054,8 +1115,8 @@ document.getElementById('bild').addEventListener('change', async e => {
     return;
   }
   const img = new Image();
-  img.onload = () => { bild = img; setzeWelt(img.width, img.height);
-    messen(); text(); };
+  img.onload = () => { merke(); bild = img; setzeWelt(img.width, img.height);
+    sichtZurueck(); messen(); hgKnopf(); text(); };
   img.src = URL.createObjectURL(f);
   e.target.value = '';
 });
