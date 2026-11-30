@@ -71,6 +71,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%;
 
 <div class="leiste">
   <div class="gruppe" role="group" aria-label="Werkzeug">
+    <button id="t-wahl" data-tool="wahl" aria-pressed="false">Auswahl</button>
     <button id="t-stift" data-tool="stift" aria-pressed="true">Stift</button>
     <button id="t-geo" data-tool="geo" aria-pressed="false">Geodreieck</button>
     <button id="t-zirkel" data-tool="zirkel" aria-pressed="false">Zirkel</button>
@@ -177,6 +178,9 @@ const geo = { x: W / 2, y: H * 0.34, rot: 0, L: 560 };
 const zk = { gesetzt: false, cx: 0, cy: 0, r: 220, a: 0, fix: false };
 let zug = null, aktion = null;
 let formArt = 'achse', formPkt = [];
+const CMW = 50;                     // Welteinheiten pro Zentimeter
+let grobeEingabe = false;           // zuletzt mit dem Finger bedient
+let letzterTipp = { t: 0, x: 0, y: 0 };
 const ECKEN = { dreieck: 3, viereck: 4, fuenfeck: 5 };
 let verlauf = [];
 function merke() {
@@ -185,7 +189,11 @@ function merke() {
 }
 // Griffweiten in Weltmass: beim Rauszoomen wachsen sie mit,
 // damit sie auf dem Schirm gleich gross bleiben.
-function gz(w) { return w / Math.max(0.25, sicht.z); }
+function gz(w) {
+  // Mit dem Finger brauchen die Griffe mehr Spielraum als mit Maus oder Stift.
+  return w / Math.max(0.25, sicht.z) * (grobeEingabe ? 1.9 : 1);
+}
+function cm(welt) { return welt / CMW; }
 
 /* ---------- Maße und Umrechnung ---------- */
 function messen() {
@@ -225,9 +233,14 @@ function frei(g) {
 function zoome(f, sx, sy) {
   const z0 = sicht.z;
   sicht.z = Math.max(0.35, Math.min(8, sicht.z * f));
+  festhalten(sx, sy, z0);
+}
+// Haelt die Stelle (sx, sy) beim Zoomen unter dem Finger. Der Randversatz
+// offX/offY gehoert mit in die Rechnung, sonst wandert sie weg.
+function festhalten(sx, sy, z0) {
   const k = sicht.z / z0;
-  sicht.px = sx - (sx - sicht.px) * k;
-  sicht.py = sy - (sy - sicht.py) * k;
+  sicht.px = (sx - offX) - (sx - offX - sicht.px) * k;
+  sicht.py = (sy - offY) - (sy - offY - sicht.py) * k;
   alles();
 }
 function sichtZurueck() { sicht.z = 1; sicht.px = 0; sicht.py = 0; alles(); }
@@ -312,7 +325,7 @@ function zeichneInk() {
   setz(gINK);
   striche.forEach(s => einStrich(gINK, s));
   punkte.forEach(p => {
-    gINK.fillStyle = '#16181C';
+    gINK.fillStyle = p.farbe || '#16181C';
     gINK.beginPath(); gINK.arc(p.x, p.y, 9, 0, 7); gINK.fill();
     gINK.font = '700 34px Inter, sans-serif';
     gINK.fillText(p.name, p.x + 16, p.y - 16);
@@ -338,22 +351,76 @@ function zeichneGeo(g) {
   g.closePath();
   g.fillStyle = 'rgba(74,127,168,0.07)'; g.fill();
   g.strokeStyle = '#4A7FA8'; g.lineWidth = 3; g.stroke();
-  // Skala an der langen Kante
-  g.lineWidth = 1.6;
-  for (let i = 0; i <= L; i += 25) {
+  // Skala an der langen Kante: Millimeter, Zentimeter beziffert
+  const fz = Math.max(10, Math.min(17, L * 0.034));
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i <= L; i += 5) {
     for (const sg of (i === 0 ? [1] : [1, -1])) {
-      const lang = i % 100 === 0;
-      const p1 = dreh(sg * i, 0), p2 = dreh(sg * i, lang ? 26 : 14);
+      const ganz = i % CMW === 0, halb = i % (CMW / 2) === 0;
+      const h = ganz ? 25 : halb ? 16 : 9;
+      g.lineWidth = ganz ? 2 : 1.3;
+      const p1 = dreh(sg * i, 0), p2 = dreh(sg * i, h);
       g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.stroke();
+      if (ganz && i > 0) {
+        const pz = dreh(sg * i, 25 + fz * 0.85);
+        g.save(); g.translate(pz.x, pz.y); g.rotate(geo.rot);
+        g.font = '500 ' + fz.toFixed(0) + 'px Inter, sans-serif';
+        g.fillStyle = '#4A7FA8';
+        g.fillText(String(i / CMW), 0, 0);
+        g.restore();
+      }
     }
   }
+  g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+  g.strokeStyle = '#4A7FA8';
   // Mittellinie
   const m = dreh(0, 0), mu = dreh(0, L);
   g.setLineDash([10, 8]); g.lineWidth = 2;
   g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(mu.x, mu.y); g.stroke();
   g.setLineDash([]);
+  // Parallelenschar: Linien im Zentimeterabstand zur langen Kante,
+  // wie am echten Geodreieck vier Stück und nur im freien Feld
+  const rA0 = winkelRadius();
+  g.lineWidth = 1; g.strokeStyle = 'rgba(74,127,168,0.55)';
+  const fp = Math.max(9, Math.min(14, L * 0.028));
+  const tiefMax = Math.min(4 * CMW, rA0 - 60, L - 20);
+  for (let d = CMW; d <= tiefMax; d += CMW) {
+    const hw = L - d - 15;                  // halbe Breite, knapp vor der Kante
+    if (hw < 40) break;
+    const q1 = dreh(-hw, d), q2 = dreh(hw, d);
+    g.beginPath(); g.moveTo(q1.x, q1.y); g.lineTo(q2.x, q2.y); g.stroke();
+    if (hw > 120) {
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '400 ' + fp.toFixed(0) + 'px Inter, sans-serif';
+      g.fillStyle = 'rgba(74,127,168,0.8)';
+      for (const sg of [1, -1]) {
+        const pz = dreh(sg * Math.min(hw * 0.5, 100), d - fp * 0.95);
+        g.save(); g.translate(pz.x, pz.y); g.rotate(geo.rot);
+        g.fillText(String(d / CMW), 0, 0); g.restore();
+      }
+      g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+    }
+  }
+  g.strokeStyle = '#4A7FA8';
+
+  // Millimeterteilung an den beiden schrägen Kanten
+  const diag = L * Math.SQRT2;
+  g.lineWidth = 1.1;
+  for (const sg of [1, -1]) {
+    const ex = sg * -L, ey = 0;                   // Ende der langen Kante
+    const ux = sg * 1 / Math.SQRT2, uy = 1 / Math.SQRT2;   // Richtung zur Spitze
+    const nx = -uy * sg, ny = ux * sg;            // nach innen
+    for (let t = 0; t <= diag; t += 5) {
+      const h = t % CMW === 0 ? 11 : t % (CMW / 2) === 0 ? 7 : 4;
+      const b1 = dreh(ex + ux * t, ey + uy * t);
+      const b2 = dreh(ex + ux * t + nx * h, ey + uy * t + ny * h);
+      g.beginPath(); g.moveTo(b1.x, b1.y); g.lineTo(b2.x, b2.y); g.stroke();
+    }
+  }
+
   // Winkelskala: Bogen, Teilung und Zahlen in beiden Richtungen
   const rA = winkelRadius();
+  const kanteR = kantenRadius;
   g.lineWidth = 1.6;
   g.beginPath();
   for (let d = 0; d <= 180; d += 2) {
@@ -364,18 +431,47 @@ function zeichneGeo(g) {
   const fein = rA > 190 ? 1 : 2;
   for (let d = 0; d <= 180; d += fein) {
     const lang = d % 10 === 0, mittel = d % 5 === 0;
-    const r0 = rA - (lang ? 22 : mittel ? 14 : 8) * (rA / 230 + 0.45);
+    const r0 = rA - rA * (lang ? 0.072 : mittel ? 0.046 : 0.027);
     const p1 = gradPunkt(d, r0), p2 = gradPunkt(d, rA);
     g.lineWidth = lang ? 2 : 1.2;
     g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.stroke();
   }
   const fs = Math.max(11, Math.min(19, rA * 0.075));
+  // Gradlinien vom Bogen bis an die schräge Außenkante: dort wird angelegt,
+  // und je weiter außen die Marke liegt, desto genauer wird abgelesen.
+  for (let d = 0; d <= 180; d += 5) {
+    const rE = kanteR(d) - 1.5;
+    if (rE <= rA + 2) continue;
+    const zehn = d % 10 === 0;
+    g.lineWidth = zehn ? 1.6 : 1.1;
+    if (!zehn) {                       // nur eine kurze Marke an der Kante
+      const a1 = gradPunkt(d, Math.max(rA + 2, rE - 17));
+      const a2 = gradPunkt(d, rE);
+      g.beginPath(); g.moveTo(a1.x, a1.y); g.lineTo(a2.x, a2.y); g.stroke();
+      continue;
+    }
+    const sin = Math.sin((d / 180) * Math.PI);
+    const rZ = rA + fs * 1.05;                     // dort steht die Zahl
+    const frei = d > 0 && d < 180 && sin * rZ >= 62;
+    const stuecke = frei
+      ? [[rA, rA + fs * 0.3], [rA + fs * 1.95, rE]]
+      : [[rA, rE]];
+    for (const [r1, r2] of stuecke) {
+      if (r2 - r1 < 3) continue;
+      const a1 = gradPunkt(d, r1), a2 = gradPunkt(d, r2);
+      g.beginPath(); g.moveTo(a1.x, a1.y); g.lineTo(a2.x, a2.y); g.stroke();
+    }
+  }
   g.fillStyle = '#4A7FA8';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (let d = 0; d <= 180; d += 10) {
-    const aussen = gradPunkt(d, rA - fs * 1.15);
-    const innen = gradPunkt(d, rA - fs * 3.3);
-    for (const [pt, zahl, gross] of [[aussen, d, true], [innen, 180 - d, false]]) {
+  for (let d = 10; d <= 170; d += 10) {
+    const sin = Math.sin((d / 180) * Math.PI);
+    const aussen = gradPunkt(d, rA + fs * 1.05);
+    const innen = gradPunkt(d, rA - fs * 2.4);
+    for (const [pt, zahl, gross, rr] of [[aussen, d, true, rA + fs * 1.05],
+                                         [innen, 180 - d, false, rA - fs * 2.4]]) {
+      // Nahe der langen Kante steht schon die cm-Teilung - dort keine Gradzahl
+      if (sin * rr < 62) continue;
       g.save();
       g.translate(pt.x, pt.y); g.rotate(geo.rot);
       g.font = (gross ? '700 ' : '500 ')
@@ -412,6 +508,11 @@ function zeichneGeo(g) {
   g.restore();
 }
 function winkelRadius() { return Math.max(96, geo.L * 0.6); }
+// Abstand vom Nullpunkt bis zur schrägen Außenkante in Richtung d
+function kantenRadius(d) {
+  const t = (d / 180) * Math.PI;
+  return geo.L / (Math.sin(t) + Math.abs(Math.cos(t)));
+}
 function gradPunkt(d, r) {
   const t = (d / 180) * Math.PI;
   return dreh(-Math.cos(t) * r, Math.sin(t) * r);
@@ -423,9 +524,12 @@ function gradAn(p) {               // Grad unter dem Finger, oder null
   if (ly < 4) return null;                       // nur die Dreiecksseite
   const r = Math.hypot(lx, ly);
   const rA = winkelRadius();
-  if (r < rA - 90 || r > rA + 30) return null;   // nur das Skalenband
-  const d = Math.atan2(ly, -lx) * 180 / Math.PI;
-  return Math.max(0, Math.min(180, Math.round(d)));
+  const roh = Math.atan2(ly, -lx) * 180 / Math.PI;
+  if (roh < -2 || roh > 182) return null;
+  const d = Math.max(0, Math.min(180, Math.round(roh)));
+  // vom inneren Bogen bis zur schrägen Außenkante
+  if (r < rA - 90 || r > kantenRadius(d) + 30) return null;
+  return d;
 }
 function griff() { return dreh(0, -70); }
 function griffGroesse() { return dreh(geo.L, 0); }
@@ -662,6 +766,10 @@ function text() {
       ? 'Von einem Ende zum anderen ziehen. Nahe an 45° rastet die Richtung ein.'
       : 'Ecke für Ecke antippen – nach ' + ECKEN[formArt]
         + ' Ecken schließt sich die Form.';
+  else if (werkzeug === 'wahl') hinweis.textContent =
+    'Hier wird nichts gezeichnet. Ziehen verschiebt das Blatt, Doppeltippen '
+    + 'vergrößert an dieser Stelle. Geodreieck und Zirkel lassen sich '
+    + 'anfassen, drehen und in der Größe ziehen.';
   else if (werkzeug === 'stift' && nurStift) hinweis.textContent =
     'Nur der Stift zeichnet. Geodreieck und Zirkel gehen weiter mit der Hand. Blatt schieben und zoomen: zwei Finger.'
     + (geoAn ? ' Nahe an einer Kante wird die Linie gerade.' : '');
@@ -771,7 +879,8 @@ function werkzeugGriff(p, nurGriff) {
     // Die grosse Flaeche schiebt bei allen Zeichenwerkzeugen. Nur Punkt
     // und Radierer greifen hindurch - sonst kaeme man nicht darunter,
     // und beim Punkt liegt dort die Winkelskala.
-    if (werkzeug !== 'punkt' && werkzeug !== 'weg' && imDreieck(p)) {
+    if (werkzeug !== 'punkt' && werkzeug !== 'weg' && (imDreieck(p)
+        || (werkzeug === 'wahl' && abst(p, { x: geo.x, y: geo.y }) < gz(70)))) {
       aktion = { art: 'schieben', dx: geo.x - p.x, dy: geo.y - p.y };
       return true;
     }
@@ -780,6 +889,7 @@ function werkzeugGriff(p, nurGriff) {
 }
 
 function runter(e) {
+  grobeEingabe = e.pointerType === 'touch';
   if (e.pointerType === 'pen' && !nurStift) { nurStift = true; penAnzeige(); }
   if (handballen(e)) return;
   zeiger.set(e.pointerId, schirm(e));
@@ -794,11 +904,30 @@ function runter(e) {
   if (zeiger.size > 2) return;
   // Gesperrter Finger: er darf die Werkzeuge weiter bedienen,
   // nur nicht zeichnen, radieren oder Punkte setzen.
-  const nurGriff = nurStift && e.pointerType === 'touch';
+  // In der Auswahl wird nie gezeichnet, darum darf auch der gesperrte
+  // Finger dort alles bedienen.
+  const nurGriff = nurStift && e.pointerType === 'touch' && werkzeug !== 'wahl';
   try { cUI.setPointerCapture(e.pointerId); } catch (_) {}
   const p = zuWelt(e);
   if (werkzeugGriff(p, nurGriff)) return;
   if (nurGriff) return;
+
+  if (werkzeug === 'wahl') {
+    const s0 = schirm(e);
+    const jetzt = Date.now();
+    if (jetzt - letzterTipp.t < 420
+        && Math.hypot(s0.x - letzterTipp.x, s0.y - letzterTipp.y) < 36) {
+      letzterTipp.t = 0;
+      zoome(1.6, s0.x, s0.y);                 // Doppeltipp vergrössert hier
+      hinweis.textContent = 'Vergrössert auf ' + Math.round(sicht.z * 100)
+        + ' %. Noch einmal doppeltippen vergrössert weiter.';
+      return;
+    }
+    letzterTipp = { t: jetzt, x: s0.x, y: s0.y };
+    aktion = { art: 'ansicht', x0: s0.x, y0: s0.y,
+               px0: sicht.px, py0: sicht.py };
+    return;
+  }
 
   if (werkzeug === 'punkt') {
     const nah = punkte.findIndex(q => abst(p, q) < gz(34));
@@ -806,11 +935,12 @@ function runter(e) {
     // Winkel abtragen: auf der Skala des Geodreiecks rastet der Punkt
     // auf den ganzen Grad ein.
     const grad = geoAn ? gradAn(p) : null;
-    const ziel = grad === null ? p : gradPunkt(grad, winkelRadius());
+    const ziel = grad === null ? p
+      : gradPunkt(grad, Math.max(winkelRadius(), kantenRadius(grad) + 16));
     merke();
     const namen = 'ABCDEFGHIJKL';
     const n = punkte.filter(q => q.strich === strichModus).length;
-    punkte.push({ x: ziel.x, y: ziel.y, strich: strichModus,
+    punkte.push({ x: ziel.x, y: ziel.y, strich: strichModus, farbe,
       name: namen[n % 12] + (strichModus ? '\u2032' : '') });
     zeichneInk();
     if (grad !== null) hinweis.textContent =
@@ -880,8 +1010,8 @@ function bewegen(e) {
     const f = d / (geste.d || 1);
     sicht.z = Math.max(0.35, Math.min(8, geste.z0 * f));
     const k = sicht.z / geste.z0;
-    sicht.px = mx - (geste.mx - geste.px0) * k;
-    sicht.py = my - (geste.my - geste.py0) * k;
+    sicht.px = (mx - offX) - (geste.mx - offX - geste.px0) * k;
+    sicht.py = (my - offY) - (geste.my - offY - geste.py0) * k;
     alles();
     return;
   }
@@ -920,6 +1050,11 @@ function bewegen(e) {
     const f = fang(p, 24);
     if (f !== p) q = f;
     if (zug.typ === 'achse') zug.b = q; else zug.pts = [aktion.a, q];
+    const dx = q.x - aktion.a.x, dy = q.y - aktion.a.y;
+    let w = -Math.atan2(dy, dx) * 180 / Math.PI;
+    if (w < 0) w += 180;
+    hinweis.textContent = cm(Math.hypot(dx, dy)).toFixed(1).replace('.', ',')
+      + ' cm  ·  ' + w.toFixed(0) + '° zur Waagrechten';
   } else if (aktion.art === 'zkSchieben') {
     const q = fang({ x: p.x + aktion.dx, y: p.y + aktion.dy }, 30);
     zk.cx = q.x; zk.cy = q.y;
@@ -1140,6 +1275,27 @@ document.getElementById('zoom-raus').addEventListener('click', () => {
   zoome(1 / 1.25, r.width / 2, r.height / 2);
 });
 document.getElementById('zoom-null').addEventListener('click', sichtZurueck);
+// iPad-Safari fängt Pinch-Gesten selbst ab und zoomt die ganze Seite,
+// bevor die Zeigerereignisse ankommen. Diese drei Ereignisse gehören
+// Safari allein - wir übernehmen sie und zoomen das Blatt.
+let safGeste = null;
+['gesturestart', 'gesturechange', 'gestureend'].forEach(art => {
+  document.addEventListener(art, e => {
+    e.preventDefault();
+    const imBlatt = buehne.contains(e.target) || e.target === document.body
+      || e.target === document.documentElement;
+    if (art === 'gesturestart') {
+      safGeste = imBlatt ? { z: sicht.z } : null;
+      return;
+    }
+    if (art === 'gestureend') { safGeste = null; return; }
+    if (!safGeste || !e.scale) return;
+    const s0 = schirm(e);
+    const z0 = sicht.z;
+    sicht.z = Math.max(0.35, Math.min(8, safGeste.z * e.scale));
+    festhalten(s0.x, s0.y, z0);
+  }, { passive: false });
+});
 cUI.addEventListener('wheel', e => {
   e.preventDefault();
   const s0 = schirm(e);
