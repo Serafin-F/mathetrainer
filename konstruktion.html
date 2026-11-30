@@ -663,7 +663,7 @@ function text() {
       : 'Ecke für Ecke antippen – nach ' + ECKEN[formArt]
         + ' Ecken schließt sich die Form.';
   else if (werkzeug === 'stift' && nurStift) hinweis.textContent =
-    'Nur der Stift zeichnet. Verschieben und zoomen: zwei Finger.'
+    'Nur der Stift zeichnet. Geodreieck und Zirkel gehen weiter mit der Hand. Blatt schieben und zoomen: zwei Finger.'
     + (geoAn ? ' Nahe an einer Kante wird die Linie gerade.' : '');
   else if (werkzeug === 'stift') hinweis.textContent = geoAn
     ? 'Nahe an einer Kante des Geodreiecks wird die Linie automatisch gerade.'
@@ -719,8 +719,8 @@ function handballen(e) {
 
 // Sichtbare Werkzeuge gehen vor: ihre Griffe lassen sich mit jedem
 // Werkzeug anfassen - sonst zeichnet oder radiert man, statt sie zu bewegen.
-function werkzeugGriff(p) {
-  if (werkzeug === 'zirkel' && !zk.gesetzt) {
+function werkzeugGriff(p, nurGriff) {
+  if (!nurGriff && werkzeug === 'zirkel' && !zk.gesetzt) {
     const q = fang(p);
     zk.gesetzt = true; zk.cx = q.x; zk.cy = q.y;
     zk.r = 220; zk.a = -0.6; zk.fix = false;
@@ -787,10 +787,13 @@ function runter(e) {
     return;
   }
   if (zeiger.size > 2) return;
-  if (nurStift && e.pointerType === 'touch') return;  // nur Stift zeichnet
+  // Gesperrter Finger: er darf die Werkzeuge weiter bedienen,
+  // nur nicht zeichnen, radieren oder Punkte setzen.
+  const nurGriff = nurStift && e.pointerType === 'touch';
   try { cUI.setPointerCapture(e.pointerId); } catch (_) {}
   const p = zuWelt(e);
-  if (werkzeugGriff(p)) return;
+  if (werkzeugGriff(p, nurGriff)) return;
+  if (nurGriff) return;
 
   if (werkzeug === 'punkt') {
     const nah = punkte.findIndex(q => abst(p, q) < gz(34));
@@ -885,7 +888,9 @@ function bewegen(e) {
     alles();
     return;
   }
-  if (nurStift && e.pointerType === 'touch') return;
+  if (nurStift && e.pointerType === 'touch'
+      && !['schieben', 'drehen', 'groesse', 'nadel', 'oeffnen', 'bogen',
+           'zkSchieben'].includes(aktion.art)) return;
   const p = zuWelt(e);
   if (aktion.art === 'radieren') { radiere(p); return; }
   if (aktion.art === 'malen' && zug) {
