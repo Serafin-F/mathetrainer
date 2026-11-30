@@ -421,20 +421,8 @@ function zeichneGeo(g) {
   }
   g.strokeStyle = '#4A7FA8';
 
-  // Millimeterteilung an den beiden schrägen Kanten
-  const diag = L * Math.SQRT2;
-  g.lineWidth = 1.1;
-  for (const sg of [1, -1]) {
-    const ex = sg * -L, ey = 0;                   // Ende der langen Kante
-    const ux = sg * 1 / Math.SQRT2, uy = 1 / Math.SQRT2;   // Richtung zur Spitze
-    const nx = uy * sg, ny = -ux * sg;            // nach innen ins Dreieck
-    for (let t = 0; t <= diag; t += 5) {
-      const h = t % CMW === 0 ? 11 : t % (CMW / 2) === 0 ? 7 : 4;
-      const b1 = dreh(ex + ux * t, ey + uy * t);
-      const b2 = dreh(ex + ux * t + nx * h, ey + uy * t + ny * h);
-      g.beginPath(); g.moveTo(b1.x, b1.y); g.lineTo(b2.x, b2.y); g.stroke();
-    }
-  }
+  // Keine Millimeterteilung an den Schrägkanten: dort stehen die
+  // Gradmarken, zwei Skalen nebeneinander wären nicht mehr lesbar.
 
   // Winkelskala: Bogen, Teilung und Zahlen in beiden Richtungen
   const rA = winkelRadius();
@@ -457,13 +445,21 @@ function zeichneGeo(g) {
   const fs = Math.max(11, Math.min(19, rA * 0.075));
   // Gradlinien vom Bogen bis an die schräge Außenkante: dort wird angelegt,
   // und je weiter außen die Marke liegt, desto genauer wird abgelesen.
-  for (let d = 0; d <= 180; d += 5) {
+  // Einzelgrade nur, wenn sie über die ganze Skala Platz haben - sonst
+  // entstünden unregelmäßige Lücken. Am engsten stehen sie bei 45°.
+  const engste = abst(gradPunkt(45, kanteR(45)), gradPunkt(44, kanteR(44)));
+  const einzelGrad = engste >= 3.4;
+  for (let d = 0; d <= 180; d += 1) {
     const rE = kanteR(d) - 1.5;
     if (rE <= rA + 2) continue;
-    const zehn = d % 10 === 0;
-    g.lineWidth = zehn ? 1.6 : 1.1;
-    if (!zehn) {                       // nur eine kurze Marke an der Kante
-      const a1 = gradPunkt(d, Math.max(rA + 2, rE - 17));
+    const zehn = d % 10 === 0, fuenf = d % 5 === 0;
+    g.lineWidth = zehn ? 1.6 : fuenf ? 1.3 : 1;
+    if (!zehn) {
+      // Einzelgradmarken an der Außenkante: zwischen 70 und 80 stehen
+      // zehn Striche, damit sich dort wirklich ablesen lässt.
+      if (!fuenf && !einzelGrad) continue;
+      const tief = fuenf ? 15 : 8;
+      const a1 = gradPunkt(d, Math.max(rA + 2, rE - tief));
       const a2 = gradPunkt(d, rE);
       g.beginPath(); g.moveTo(a1.x, a1.y); g.lineTo(a2.x, a2.y); g.stroke();
       continue;
