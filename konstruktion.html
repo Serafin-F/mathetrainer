@@ -58,6 +58,14 @@ button[aria-pressed="true"] { background: var(--aktiv); color: var(--papier); }
 .farbe { width: 25px; height: 25px; min-height: 25px; border-radius: 50%;
   padding: 0; border: 2px solid transparent; }
 .farbe[aria-pressed="true"] { border-color: var(--tinte); }
+.staerken { display: flex; gap: 4px; }
+.dicke { width: 36px; height: 30px; min-height: 30px; padding: 0;
+  display: grid; place-items: center; border: 1px solid var(--rand);
+  background: var(--flaeche); }
+.dicke i { display: block; width: 22px; border-radius: 7px;
+  background: var(--tinte); }
+.dicke[aria-pressed="true"] { background: var(--aktiv); }
+.dicke[aria-pressed="true"] i { background: var(--papier); }
 label.datei { display: inline-flex; align-items: center; }
 label.datei input { display: none; }
 .hinweis { flex: 1 1 100%; font-size: .78rem; color: var(--gedaempft);
@@ -101,6 +109,16 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%;
       aria-pressed="false" aria-label="violett"></button>
     <button class="farbe" data-farbe="#1A8E96" style="background:#1A8E96"
       aria-pressed="false" aria-label="türkis"></button>
+  </div>
+  <div class="gruppe staerken" role="group" aria-label="Strichstärke">
+    <button class="dicke" data-breite="3" aria-pressed="false"
+      aria-label="dünn"><i style="height:3px"></i></button>
+    <button class="dicke" data-breite="5" aria-pressed="true"
+      aria-label="mittel"><i style="height:5px"></i></button>
+    <button class="dicke" data-breite="9" aria-pressed="false"
+      aria-label="dick"><i style="height:9px"></i></button>
+    <button class="dicke" data-breite="14" aria-pressed="false"
+      aria-label="sehr dick"><i style="height:14px"></i></button>
   </div>
   <button class="flach" id="loesen">Öffnung lösen</button>
   <button class="flach" id="geo-aus">Geodreieck her</button>
@@ -409,7 +427,7 @@ function zeichneGeo(g) {
   for (const sg of [1, -1]) {
     const ex = sg * -L, ey = 0;                   // Ende der langen Kante
     const ux = sg * 1 / Math.SQRT2, uy = 1 / Math.SQRT2;   // Richtung zur Spitze
-    const nx = -uy * sg, ny = ux * sg;            // nach innen
+    const nx = uy * sg, ny = -ux * sg;            // nach innen ins Dreieck
     for (let t = 0; t <= diag; t += 5) {
       const h = t % CMW === 0 ? 11 : t % (CMW / 2) === 0 ? 7 : 4;
       const b1 = dreh(ex + ux * t, ey + uy * t);
@@ -578,21 +596,22 @@ function fangZiele() {
   return z;
 }
 function fang(p, weite = 26) {
-  let best = null, bd = gz(weite);
+  let best = null;
+  let bd = weite / Math.max(0.25, sicht.z) * (grobeEingabe ? 1.3 : 1);
   for (const q of fangZiele()) {
     const d = abst(p, q);
     if (d < bd) { bd = d; best = q; }
   }
   return best ? { x: best.x, y: best.y } : p;
 }
-function winkelFang(a, p) {
+function winkelFang(a, p, tol = 0.105) {
   const dx = p.x - a.x, dy = p.y - a.y;
   const l = Math.hypot(dx, dy);
-  if (l < 2) return p;
+  if (l < 2 || tol <= 0) return p;
   let w = Math.atan2(dy, dx);
   const schritt = Math.PI / 4;
   const r = Math.round(w / schritt) * schritt;
-  if (Math.abs(w - r) < 0.105) w = r;          // bis ca. 6 Grad einrasten
+  if (Math.abs(w - r) < tol) w = r;
   return { x: a.x + Math.cos(w) * l, y: a.y + Math.sin(w) * l };
 }
 
@@ -737,6 +756,11 @@ function ui() {
   }
   zeichneGeo(gUI);
   if (zug) einStrich(gUI, zug);
+  if (zug && zug.gefangen) {            // zeigt, dass hier eingerastet wurde
+    gUI.beginPath();
+    gUI.arc(zug.gefangen.x, zug.gefangen.y, 13, 0, 7);
+    gUI.strokeStyle = '#B03A2E'; gUI.lineWidth = 2.5; gUI.stroke();
+  }
   if (werkzeug === 'form' && formPkt.length) {
     gUI.strokeStyle = farbe; gUI.lineWidth = breite;
     gUI.lineJoin = 'round'; gUI.beginPath();
@@ -762,8 +786,10 @@ function text() {
   } else if (werkzeug === 'geo') hinweis.textContent =
     'Schieben: hineinfassen. Drehen: Griff über der langen Kante. Größe: Griff am rechten Ende. Winkel abtragen: mit „Punkt" auf die Skala tippen.';
   else if (werkzeug === 'form') hinweis.textContent =
-    (formArt === 'achse' || formArt === 'strecke')
+    formArt === 'achse'
       ? 'Von einem Ende zum anderen ziehen. Nahe an 45° rastet die Richtung ein.'
+      : formArt === 'strecke'
+      ? 'Von einem Ende zum anderen ziehen. Nur nahe an einem vorhandenen Punkt rastet sie ein – das zeigt ein roter Ring.'
       : 'Ecke für Ecke antippen – nach ' + ECKEN[formArt]
         + ' Ecken schließt sich die Form.';
   else if (werkzeug === 'wahl') hinweis.textContent =
@@ -957,7 +983,7 @@ function runter(e) {
   if (werkzeug === 'geo' || werkzeug === 'zirkel') return;
 
   if (werkzeug === 'form') {
-    const q = fang(p, 24);
+    const q = fang(p, formArt === 'achse' ? 24 : 11);
     if (formArt === 'achse' || formArt === 'strecke') {
       zug = formArt === 'achse'
         ? { typ: 'achse', a: q, b: q, farbe, breite: Math.max(3, breite - 1) }
@@ -1046,10 +1072,14 @@ function bewegen(e) {
     geo.rot = aktion.rot0 + (Math.atan2(p.y - geo.y, p.x - geo.x)
       - aktion.start);
   } else if (aktion.art === 'form2') {
-    let q = winkelFang(aktion.a, p);
-    const f = fang(p, 24);
+    // Die Spiegelachse soll waagrecht und senkrecht sauber einrasten,
+    // eine Strecke dagegen so wenig wie möglich.
+    const achse = zug.typ === 'achse';
+    let q = winkelFang(aktion.a, p, achse ? 0.105 : 0);
+    const f = fang(p, achse ? 24 : 11);
+    zug.gefangen = f !== p ? f : null;
     if (f !== p) q = f;
-    if (zug.typ === 'achse') zug.b = q; else zug.pts = [aktion.a, q];
+    if (achse) zug.b = q; else zug.pts = [aktion.a, q];
     const dx = q.x - aktion.a.x, dy = q.y - aktion.a.y;
     let w = -Math.atan2(dy, dx) * 180 / Math.PI;
     if (w < 0) w += 180;
@@ -1087,7 +1117,7 @@ function hoch(e) {
   if (aktion.art === 'form2' && zug) {
     const a = aktion.a;
     const b = zug.typ === 'achse' ? zug.b : zug.pts[1];
-    if (abst(a, b) > 8) { merke(); striche.push(zug); }
+    if (abst(a, b) > 8) { delete zug.gefangen; merke(); striche.push(zug); }
   }
   if (aktion.art === 'oeffnen') { zk.fix = true; }
   if (aktion.art === 'bogen' && Math.abs(aktion.summe) > 0.02) {
@@ -1132,6 +1162,14 @@ document.querySelectorAll('[data-form]').forEach(b => {
     document.querySelectorAll('[data-form]').forEach(x =>
       x.setAttribute('aria-pressed', String(x === b)));
     ui(); text();
+  });
+});
+document.querySelectorAll('[data-breite]').forEach(b => {
+  b.addEventListener('click', () => {
+    breite = Number(b.dataset.breite);
+    document.querySelectorAll('[data-breite]').forEach(x =>
+      x.setAttribute('aria-pressed', String(x === b)));
+    ui();
   });
 });
 document.getElementById('loesen').addEventListener('click', () => {
